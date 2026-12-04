@@ -34,7 +34,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .pill:hover{border-color:var(--acc)}
 .sync{font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
 .sync i{width:8px;height:8px;border-radius:50%;background:#2fb36d}
-.sync.saving i{background:#f0a400}.sync.err i,.sync.local i{background:#aab0ba}
+.sync.saving i{background:#f0a400}.sync.demo i{background:var(--acc)}.sync.err i,.sync.local i{background:#aab0ba}
 .app{display:grid;grid-template-columns:minmax(0,1fr) 300px 290px;gap:14px;padding:14px 16px 24px;align-items:start}
 .stackc{display:grid;gap:14px}
 .card{background:var(--card);border-radius:20px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
@@ -197,7 +197,8 @@ const DN=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 const MON=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 const WD=['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
 const range=m=>{const e=addD(m,6);return m.getMonth()===e.getMonth()?`${m.getDate()} — ${e.getDate()} ${MON[e.getMonth()]}`:`${m.getDate()} ${MON[m.getMonth()]} — ${e.getDate()} ${MON[e.getMonth()]}`};
-const LK='planner-v1';
+const DEMO=/demo/.test(location.hash+location.search);
+const LK=DEMO?'planner-demo':'planner-v1';
 
 function seed(){
   const t=key(today()),tm=key(addD(today(),1));
@@ -211,11 +212,12 @@ function seed(){
     insights:[],wishes:[{id:uid(),text:'Пример: поездка в горы',done:false}]};
 }
 let S;try{S=JSON.parse(localStorage.getItem(LK))}catch{}
-if(!S||!S.v)S=seed();
+if(!S||!S.v){S=seed();if(DEMO){const wk={},n=[2,1,2,1,4,3,1,2,3,2,1];S.habits.forEach((h,i)=>wk[h.id]=n[i]||1);S.wk[key(monday(today()))]=wk;S.done[key(today())]=[S.habits[1].id,S.habits[4].id];
+  S.tasks[0].done=true;S.tasks[0].doneAt=key(today());S.insights.push({id:uid(),text:'Пример: лучшие идеи приходят на прогулке без телефона',ts:Date.now()});}}
 let lastWrite=0,pending=false,wOff=0,sel=S.areas[2]?.id,ref=null,saving=false,again=false,tmr,undoSnap=null,goalForm=false,habForm=false;
 
 /* ---------- сохранение ---------- */
-function setSync(s){const el=$('#sync');el.className='sync '+s;el.lastChild.textContent={ok:'Синхронизировано',saving:'Сохранение…',err:'Нет связи — сохранено на устройстве',local:'Не выполнен вход',slow:'Сервер не отвечает'}[s]}
+function setSync(s){const el=$('#sync');el.className='sync '+s;el.lastChild.textContent={ok:'Синхронизировано',saving:'Сохранение…',err:'Нет связи — сохранено на устройстве',local:'Не выполнен вход',slow:'Сервер не отвечает',demo:'Демо — изменения только в этом браузере'}[s]}
 function persist(){try{localStorage.setItem(LK,JSON.stringify(S))}catch{}if(!ref)return;setSync('saving');pending=true;clearTimeout(tmr);tmr=setTimeout(flush,600)}
 async function flush(){if(!ref)return;if(saving){again=true;return}saving=true;
   pending=false;const ts=Date.now();lastWrite=ts;try{await ref.set({state:JSON.stringify(S),ts});setSync('ok')}catch(e){setSync('err')}
@@ -372,6 +374,7 @@ let serverTs=+(lsg('planner-ts')||0),authed=false;
 function hdr(){const h={'content-type':'application/json'};if(TG)h['x-tg-init-data']=TG.initData;else h['x-planner-key']=lsg('planner-key')||'';return h}
 function showLogin(msg){authed=false;ref=null;$('#login').classList.add('open');if(msg)$('#lmsg').textContent=msg;setSync('local')}
 async function pull(){
+  if(DEMO)return;
   if(!TG&&!lsg('planner-key')){showLogin();return}
   try{
     const r=await fetch(API,{headers:hdr(),cache:'no-store'});
@@ -393,10 +396,10 @@ acts.full=()=>acts.tab('week');
 acts.tab(lsg('planner-tab')||'today');
 if(TG){try{TG.ready();TG.expand();const dark=TG.colorScheme==='dark';document.documentElement.dataset.theme=dark?'dark':'light';TG.setHeaderColor&&TG.setHeaderColor(dark?'#0e1014':'#eceef2');TG.setBackgroundColor&&TG.setBackgroundColor(dark?'#0e1014':'#eceef2')}catch{}
   document.addEventListener('click',e=>{if(e.target.closest('[data-a=tt],[data-a=hday],[data-a=wt]'))try{TG.HapticFeedback.impactOccurred('light')}catch{}},true)}
-pull();
+if(DEMO){setSync('demo');ref=null}else{pull();
 setInterval(()=>{if(document.visibilityState==='visible')pull()},20000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
-window.addEventListener('focus',pull);
+window.addEventListener('focus',pull);}
 // не терять несохранённое при закрытии
 window.addEventListener('pagehide',()=>{if(pending&&ref){try{fetch(API,{method:'POST',headers:hdr(),body:JSON.stringify({state:S}),keepalive:true})}catch{}}});
 }
