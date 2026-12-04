@@ -152,13 +152,13 @@ body[data-tab=today] .mini{display:block;padding:4px 10px}
       <div class="week" id="week"></div>
     </section>
     <section class="card" data-t="tasks">
-      <div class="ch"><h2>Задачи</h2><span class="sp"></span><span class="meta" id="tstat"></span></div>
+      <div class="ch"><h2>Задачи</h2><span class="sp"></span><span class="meta" id="tstat"></span><button class="sm" data-a="cols">✎ Колонки</button></div>
       <div class="cols" id="cols"></div>
     </section>
     <section class="card prog" data-t="tasks"><div class="big" id="pct">0%</div><div style="flex:1"><div class="meta" style="display:flex;gap:8px;flex-wrap:wrap"><span style="flex:1">Открытые задачи и сделанные сегодня: каждая полоска — одна задача</span><span id="pdone"></span></div><div class="bars" id="bars"></div></div></section>
   </div>
   <div class="stackc">
-    <section class="card" data-t="balance"><div class="ch"><h2>Баланс</h2><span class="sp"></span><span class="meta" id="blabel"></span></div><svg class="wheel" id="wheel" viewBox="0 0 240 240" role="img" aria-label="Колесо баланса"></svg></section>
+    <section class="card" data-t="balance"><div class="ch"><h2>Баланс</h2><span class="sp"></span><span class="meta" id="blabel"></span><button class="sm" data-a="habedit">✎ Сферы</button></div><svg class="wheel" id="wheel" viewBox="0 0 240 240" role="img" aria-label="Колесо баланса"></svg></section>
     <section class="card ac" id="area" data-t="balance"></section>
     <section class="card today" data-t="balance"><div class="ch"><h2 style="font-size:15px">Для баланса сегодня</h2></div><div id="hab"></div></section>
   </div>
@@ -211,7 +211,7 @@ function seed(){
   const T=(c,text,date)=>({id:uid(),col:c===null?null:cols[c].id,text,done:false,date:date||null});
   return {v:1,areas,habits,cols,wk:{},done:{},
     tasks:[T(0,'Задача 1',t),T(0,'Задача 2',tm),T(1,'Задача 3'),T(2,'Задача 4'),T(3,'Задача 5'),T(null,'Задача 6',t)],
-    goals:[{id:uid(),text:'Цель 1',p:30},{id:uid(),text:'Цель 2',p:55}],
+    goals:[{id:uid(),text:'Цель 1',cur:3,target:10,step:1},{id:uid(),text:'Цель 2',cur:55,target:100,step:5}],
     insights:[],wishes:[{id:uid(),text:'Желание 1',done:false}]};
 }
 let S;try{S=JSON.parse(localStorage.getItem(LK))}catch{}
@@ -282,7 +282,7 @@ function render(){
   const hs=[...S.habits.filter(h=>!doneToday(h)),...S.habits.filter(h=>doneToday(h))];
   $('#hab').innerHTML=hs.map(h=>{const d=doneToday(h);return `<div class="li${d?' done':''}"><button class="ck${d?' on':''}" data-a="hday" data-id="${h.id}" aria-label="Сделано сегодня"></button><button class="tx" data-a="hday" data-id="${h.id}"><b>${esc(h.name)}</b><small>${esc(areaName(h.area))} · ${cnt(h)} из ${h.target} за неделю</small></button><button class="rb" data-a="hp" data-id="${h.id}" title="Отметить ещё раз за неделю" aria-label="Ещё раз за неделю">+</button></div>`}).join('')||'<div class="empty">Добавьте привычки кнопкой «+ Привычка»</div>';
   // цели
-  $('#goals').innerHTML=(goalForm?'<input class="inp" data-add="goal" placeholder="Новая цель, Enter — добавить" style="margin-bottom:8px">':'')+(S.goals.map(g=>`<div class="goal li" style="display:block"><div class="gt"><span>${esc(g.text)}</span><span class="cnt" style="flex:none"><button class="rb" data-a="gm" data-id="${g.id}" aria-label="Меньше">−</button>${g.p}%<button class="rb" data-a="gp" data-id="${g.id}" aria-label="Больше">+</button></span><button class="x" data-a="gd" data-id="${g.id}" aria-label="Удалить">×</button></div><div class="meter"><i style="width:${g.p}%"></i></div></div>`).join('')||(goalForm?'':'<div class="empty">Целей пока нет</div>'));
+  $('#goals').innerHTML=(goalForm?'<div class="er" style="margin-bottom:4px"><input class="inp" id="gfN" data-add="goal" placeholder="Новая цель"><input class="inp" id="gfT" type="number" min="1" value="10" style="max-width:90px" aria-label="Сколько нужно"></div><div class="meta" style="margin-bottom:8px">Число — сколько нужно всего (раз, км, страниц, ₽). Enter — добавить</div>':'')+(S.goals.map(g=>{const v=gv(g),pc=gpct(g);return `<div class="goal li" style="display:block"><div class="gt"><span data-a="ge" data-id="${g.id}" role="button" tabindex="0" style="cursor:pointer">${esc(g.text)}</span><button class="x" data-a="ge" data-id="${g.id}" aria-label="Изменить" style="opacity:.6">✎</button></div><div class="gt" style="margin-top:4px"><span class="cnt" style="flex:none"><button class="rb" data-a="gm" data-id="${g.id}" aria-label="Меньше">−</button><b style="color:var(--ink)">${fmtN(v.cur)}</b> из ${fmtN(v.target)}<button class="rb" data-a="gp" data-id="${g.id}" aria-label="Больше">+</button></span><span style="flex:1"></span><b style="flex:none">${pc}%</b></div><div class="meter"><i style="width:${Math.min(100,pc)}%"></i></div></div>`}).join('')||(goalForm?'':'<div class="empty">Целей пока нет</div>'));
   // инсайты
   $('#ins').innerHTML=[...S.insights].sort((a,b)=>b.ts-a.ts).map(n=>{const d=new Date(n.ts);return `<div class="ins li"><div><small>${d.getDate()} ${MON[d.getMonth()]}</small>${esc(n.text)}</div><button class="x" data-a="nd" data-id="${n.id}" aria-label="Удалить">×</button></div>`}).join('');
   // желания
@@ -305,11 +305,16 @@ function rerender(){const a=document.activeElement,sig=a&&a.dataset&&a.dataset.a
 function dlg(html){$('#dlg').innerHTML=html+'<div class="row" style="justify-content:flex-end"><button class="sm" data-a="close">Готово</button></div>';$('#ov').classList.add('open');$('#dlg').querySelector('input,textarea,button')?.focus()}
 function colsDlg(){dlg(`<h2>Колонки задач</h2><p class="meta" style="margin-top:0">Первая колонка выделена цветом. При удалении колонки удаляются и её задачи.</p>${S.cols.map((c,i)=>`<div class="er"><input class="inp" data-ed="col" data-id="${c.id}" value="${esc(c.name)}" aria-label="Название колонки"><button class="rb" data-a="colup" data-id="${c.id}" ${i?'':'disabled'} aria-label="Выше">↑</button><button class="rb" data-a="coldel" data-id="${c.id}" aria-label="Удалить">×</button></div>`).join('')}<button class="sm" data-a="coladd">+ Колонка</button>`)}
 function habDlg(){const opts=id=>S.areas.map(a=>`<option value="${a.id}"${a.id===id?' selected':''}>${esc(a.name)}</option>`).join('');
-  dlg(`<h2>Сферы и привычки</h2><div class="meta" style="margin-bottom:6px">Сферы колеса</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-bottom:14px">${S.areas.map(a=>`<input class="inp" style="padding:7px 10px" data-ed="area" data-id="${a.id}" value="${esc(a.name)}" aria-label="Сфера">`).join('')}</div>
+  dlg(`<h2>Сферы и привычки</h2><div class="meta" style="margin-bottom:6px">Сферы колеса (от 3 до 12). При удалении сферы удаляются и её привычки</div>${S.areas.map((a,i)=>`<div class="er"><input class="inp" style="padding:7px 10px" data-ed="area" data-id="${a.id}" value="${esc(a.name)}" aria-label="Сфера"><button class="rb" data-a="areaup" data-id="${a.id}" ${i?'':'disabled'} aria-label="Раньше по кругу">↑</button><button class="rb" data-a="areadel" data-id="${a.id}" ${S.areas.length>3?'':'disabled'} aria-label="Удалить сферу">×</button></div>`).join('')}<button class="sm" data-a="areaadd" style="margin-bottom:14px" ${S.areas.length<12?'':'disabled'}>+ Сфера</button>
   <div class="meta" style="margin-bottom:6px">Привычки: название, сфера, раз в неделю</div>${S.habits.map(h=>`<div class="er"><input class="inp" data-ed="hname" data-id="${h.id}" value="${esc(h.name)}" aria-label="Привычка"><select class="inp" data-ed="harea" data-id="${h.id}" aria-label="Сфера">${opts(h.area)}</select><input class="inp" type="number" min="1" max="14" data-ed="htarget" data-id="${h.id}" value="${h.target}" aria-label="Раз в неделю"><button class="rb" data-a="hdel" data-id="${h.id}" aria-label="Удалить">×</button></div>`).join('')}`)}
 function backupDlg(){dlg(`<h2>Резервная копия</h2><p class="meta" style="margin-top:0">Скопируйте текст и сохраните где угодно. Чтобы восстановить — вставьте сохранённый текст и нажмите «Загрузить».</p><textarea class="inp" id="bk" style="min-height:200px;font-size:12px">${esc(JSON.stringify(S))}</textarea><div class="row"><button class="sm" data-a="bcopy">Скопировать</button><button class="sm" data-a="bload">Загрузить из текста</button><button class="sm" data-a="breset">Начать с чистого листа</button></div>`)}
 
 /* ---------- действия ---------- */
+const gv=g=>g.target!=null?{cur:+g.cur||0,target:Math.max(1,+g.target||1),step:Math.max(0.01,+g.step||1)}:{cur:+g.p||0,target:100,step:10};
+const gpct=g=>{const v=gv(g);return Math.round(v.cur/v.target*100)};
+const fmtN=n=>(Math.round(n*100)/100).toLocaleString('ru-RU');
+const gfix=g=>{const v=gv(g);g.cur=v.cur;g.target=v.target;g.step=v.step;delete g.p;return g};
+function goalDlg(id){const g=G(id);if(!g)return;const v=gv(g);dlg(`<h2>Цель</h2><div class="meta" style="margin-bottom:4px">Название</div><input class="inp" data-ed="gname" data-id="${id}" value="${esc(g.text)}" style="margin-bottom:10px"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><label class="meta">Сделано<input class="inp" type="number" min="0" step="any" data-ed="gcur" data-id="${id}" value="${v.cur}"></label><label class="meta">Нужно всего<input class="inp" type="number" min="1" step="any" data-ed="gtarget" data-id="${id}" value="${v.target}"></label><label class="meta">Шаг − / +<input class="inp" type="number" min="0.01" step="any" data-ed="gstep" data-id="${id}" value="${v.step}"></label></div><p class="meta">Сейчас: ${fmtN(v.cur)} из ${fmtN(v.target)} — ${gpct(g)}%</p><button class="sm" data-a="gd" data-id="${id}">Удалить цель</button>`)}
 const T=id=>S.tasks.find(x=>x.id===id),H=id=>S.habits.find(x=>x.id===id),G=id=>S.goals.find(x=>x.id===id);
 const acts={
   wprev:()=>{wOff--;render()},wnext:()=>{wOff++;render()},wtoday:()=>{wOff=0;render()},
@@ -329,13 +334,16 @@ const acts={
     commit();note(n?`Добавлено на сегодня: ${n}`:'Всё уже запланировано')},
   habedit:habDlg,cols:colsDlg,backup:backupDlg,
   close:()=>{$('#ov').classList.remove('open')},
+  areaadd:()=>{if(S.areas.length>=12)return;const a={id:uid(),name:'Сфера '+(S.areas.length+1)};S.areas.push(a);sel=a.id;commit();habDlg();const n=document.querySelector(`[data-ed=area][data-id="${a.id}"]`);n&&(n.focus(),n.select())},
+  areaup:id=>{const i=S.areas.findIndex(a=>a.id===id);if(i>0){[S.areas[i-1],S.areas[i]]=[S.areas[i],S.areas[i-1]];commit();habDlg()}},
+  areadel:id=>{if(S.areas.length<=3)return;snap('Сфера удалена');S.areas=S.areas.filter(a=>a.id!==id);S.habits=S.habits.filter(h=>h.area!==id);if(sel===id)sel=S.areas[0].id;commit();habDlg()},
   hdel:id=>{snap('Привычка удалена');S.habits=S.habits.filter(h=>h.id!==id);commit();habDlg()},
   coladd:()=>{S.cols.push({id:uid(),name:'Новая колонка'});commit();colsDlg()},
   colup:id=>{const i=S.cols.findIndex(c=>c.id===id);if(i>0){[S.cols[i-1],S.cols[i]]=[S.cols[i],S.cols[i-1]];commit();colsDlg()}},
   coldel:id=>{snap('Колонка удалена');S.cols=S.cols.filter(c=>c.id!==id);S.tasks=S.tasks.filter(x=>x.col!==id);commit();colsDlg()},
   goaladd:()=>{goalForm=!goalForm;render();goalForm&&document.querySelector('[data-add=goal]').focus()},
-  gp:id=>{const g=G(id);g.p=Math.min(100,g.p+10);commit()},gm:id=>{const g=G(id);g.p=Math.max(0,g.p-10);commit()},
-  gd:id=>{snap('Цель удалена');S.goals=S.goals.filter(g=>g.id!==id);commit()},
+  gp:id=>{const g=gfix(G(id));g.cur=Math.round((g.cur+g.step)*100)/100;commit()},gm:id=>{const g=gfix(G(id));g.cur=Math.max(0,Math.round((g.cur-g.step)*100)/100);commit()},ge:goalDlg,
+  gd:id=>{snap('Цель удалена');S.goals=S.goals.filter(g=>g.id!==id);$('#ov').classList.remove('open');commit()},
   inssave:()=>{const t=$('#insT'),v=t.value.trim();if(!v)return;S.insights.push({id:uid(),text:v,ts:Date.now()});t.value='';commit()},
   nd:id=>{snap('Мысль удалена');S.insights=S.insights.filter(n=>n.id!==id);commit()},
   wt:id=>{const w=S.wishes.find(x=>x.id===id);w.done=!w.done;commit()},
@@ -355,7 +363,7 @@ document.addEventListener('keydown',e=>{
   const v=el.value.trim();if(!v)return;e.preventDefault();const ty=el.dataset.add;
   if(ty==='day')S.tasks.push({id:uid(),col:null,text:v,done:false,date:el.dataset.k});
   if(ty==='col')S.tasks.push({id:uid(),col:el.dataset.id,text:v,done:false,date:null});
-  if(ty==='goal')S.goals.push({id:uid(),text:v,p:0});
+  if(ty==='goal')S.goals.push({id:uid(),text:v,cur:0,target:Math.max(1,+$('#gfT').value||10),step:1});
   if(ty==='wish')S.wishes.push({id:uid(),text:v,done:false});
   if(ty==='hab')S.habits.push({id:uid(),area:sel,name:v,target:Math.max(1,Math.min(14,+$('#hfT').value||3))});
   el.value='';rerender();
@@ -366,6 +374,11 @@ document.addEventListener('change',e=>{const el=e.target,ty=el.dataset.ed;if(!ty
   if(ty==='hname'&&v)H(id).name=v;
   if(ty==='harea')H(id).area=v;
   if(ty==='htarget')H(id).target=Math.max(1,Math.min(14,+v||1));
+  if(ty==='gname'&&v)G(id).text=v;
+  if(ty==='gcur')gfix(G(id)).cur=Math.max(0,+v||0);
+  if(ty==='gtarget')gfix(G(id)).target=Math.max(1,+v||1);
+  if(ty==='gstep')gfix(G(id)).step=Math.max(0.01,+v||1);
+  if(ty.startsWith('g')&&ty!=='gname'){const g=G(id),m=$('#dlg p.meta:last-of-type');m&&(m.textContent=`Сейчас: ${fmtN(gv(g).cur)} из ${fmtN(gv(g).target)} — ${gpct(g)}%`)}
   commit()});
 
 // чистим отметки старше 3 недель
