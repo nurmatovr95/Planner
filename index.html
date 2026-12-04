@@ -71,6 +71,9 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .colm.hot .done>.ck{background:#16181c;border-color:#16181c}
 .chip{flex:none;font-size:12px;border-radius:99px;padding:1px 7px;background:var(--acc2);color:var(--acc);white-space:nowrap}
 .chip.off{background:transparent;color:var(--mut);border:1px dashed var(--line)}
+.colm.ai{background:light-dark(#fbefe9,#2a201c)}.colm.ai .chd span:first-child{color:#c2603f}
+.chip.ai{background:light-dark(#f6dccf,#4a2f24);color:light-dark(#a4492b,#f2b49b)}.chip.ai.run{background:#d97757;color:#fff}.chip.ai.ok{background:light-dark(#dff3e6,#1d3a29);color:light-dark(#1f7a45,#8fd9ad)}
+.res{white-space:pre-wrap;background:var(--col);border-radius:12px;padding:12px 14px;max-height:52vh;overflow:auto;font-size:15px;line-height:1.5}
 .colm.hot .add{border-color:rgba(255,255,255,.6)}.colm.hot .add::placeholder{color:#e9f2fd}
 .prog{display:flex;align-items:center;gap:16px}
 .prog .big{font-size:30px;font-weight:600;line-height:1}
@@ -249,11 +252,12 @@ function render(){
   // колонки
   const all=S.tasks.filter(x=>x.col);
   $('#tstat').innerHTML=`Задач: <b>${all.length}</b> &nbsp; Сделано: <b>${all.filter(x=>x.done).length}</b> &nbsp; Осталось: <b>${all.filter(x=>!x.done).length}</b>`;
-  $('#cols').innerHTML=S.cols.map((c,i)=>{const ts=S.tasks.filter(x=>x.col===c.id);const ord=[...ts.filter(x=>!x.done),...ts.filter(x=>x.done)];
-    return `<div class="colm${i===0?' hot':''}"><div class="chd"><span>${esc(c.name)}</span><span>${ts.filter(x=>x.done).length}/${ts.length}</span></div>
-    <div class="tl">${ord.map(x=>`<div class="task${x.done?' done':''}"><button class="ck" data-a="tt" data-id="${x.id}" aria-label="Отметить"></button><span class="tx" data-a="tt" data-id="${x.id}">${esc(x.text)}</span>
-      <button class="chip${x.date?'':' off'}" data-a="tdate" data-id="${x.id}" title="Назначить день: сегодня → завтра → без даты">${x.date?dayLabel(x.date):'день'}</button><button class="x" data-a="td" data-id="${x.id}" aria-label="Удалить">×</button></div>`).join('')||'<div class="empty">Пока пусто</div>'}</div>
-    <input class="add" data-add="col" data-id="${c.id}" placeholder="+ новая задача" aria-label="Новая задача в «${esc(c.name)}»"></div>`}).join('');
+  const colsAll=S.cols.some(c=>c.id==='claude')?S.cols:[...S.cols,{id:'claude',name:'Claude'}];
+  $('#cols').innerHTML=colsAll.map((c,i)=>{const ai=c.id==='claude',ts=S.tasks.filter(x=>x.col===c.id);const ord=[...ts.filter(x=>!x.done),...ts.filter(x=>x.done)];
+    return `<div class="colm${i===0?' hot':''}${ai?' ai':''}"><div class="chd"><span>${esc(c.name)}</span><span>${ts.filter(x=>x.done).length}/${ts.length}</span></div>
+    <div class="tl">${ord.map(x=>`<div class="task${x.done?' done':''}"><button class="ck" data-a="tt" data-id="${x.id}" aria-label="Отметить"></button><span class="tx" data-a="${ai&&x.result?'res':'tt'}" data-id="${x.id}">${esc(x.text)}</span>
+      ${ai?`<button class="chip ai${x.ai==='working'?' run':x.result?' ok':''}" data-a="res" data-id="${x.id}">${x.ai==='working'?'в работе…':x.result?'готово · открыть':'ждёт Claude'}</button>`:`<button class="chip${x.date?'':' off'}" data-a="tdate" data-id="${x.id}" title="Назначить день: сегодня → завтра → без даты">${x.date?dayLabel(x.date):'день'}</button>`}<button class="x" data-a="td" data-id="${x.id}" aria-label="Удалить">×</button></div>`).join('')||`<div class="empty">${ai?'Напишите поручение: статья, проверка, поиск. Claude выполнит его, пока ваш Mac включён, и пришлёт результат в Telegram.':'Пока пусто'}</div>`}</div>
+    <input class="add" data-add="col" data-id="${c.id}" placeholder="${ai?'+ поручение для Claude':'+ новая задача'}" aria-label="Новая задача в «${esc(c.name)}»"></div>`}).join('');
   // прогресс
   const pool=S.tasks.filter(x=>!x.done||x.doneAt===tk);const pd=pool.filter(x=>x.done).length;
   $('#pct').textContent=(pool.length?Math.round(pd/pool.length*100):0)+'%';
@@ -310,6 +314,10 @@ const T=id=>S.tasks.find(x=>x.id===id),H=id=>S.habits.find(x=>x.id===id),G=id=>S
 const acts={
   wprev:()=>{wOff--;render()},wnext:()=>{wOff++;render()},wtoday:()=>{wOff=0;render()},
   tt:id=>{const x=T(id);x.done=!x.done;x.doneAt=x.done?key(today()):null;commit()},
+  res:id=>{const x=T(id);if(!x)return;dlg(`<h2>${esc(x.text)}</h2>${x.result?`<div class="res" id="resT">${esc(x.result)}</div><div class="row"><button class="sm" data-a="rescopy">Скопировать</button></div>`:`<p class="meta">${x.ai==='working'?'Claude сейчас выполняет это поручение.':'Поручение ждёт Claude. Он возьмёт его, как только сессия на вашем Mac будет запущена.'}</p>`}
+    <div class="meta" style="margin:14px 0 6px">${x.result?'Нужно иначе? Напишите уточнение — Claude переделает:':'Уточнение к поручению (необязательно):'}</div><div class="er"><input class="inp" id="resC" placeholder="Например: короче, в деловом тоне"><button class="sm" data-a="redo" data-id="${x.id}">${x.result?'Переделать':'Добавить'}</button></div>`)},
+  rescopy:async()=>{try{await navigator.clipboard.writeText($('#resT').textContent);note('Скопировано')}catch{const r=document.createRange();r.selectNodeContents($('#resT'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);note('Выделено — скопируйте вручную')}},
+  redo:id=>{const x=T(id),c=$('#resC').value.trim();if(c)x.text+=' — '+c;if(x.result||c){x.ai=null;x.done=false;x.doneAt=null;if(x.result){x.prev=x.result;x.result=null}}commit();acts.close();note(x.ai===null?'Отправлено Claude ещё раз':'Сохранено')},
   td:id=>{snap('Задача удалена');S.tasks=S.tasks.filter(x=>x.id!==id);commit()},
   tdate:id=>{const x=T(id),t=key(today()),tm=key(addD(today(),1));x.date=!x.date?t:x.date===t?tm:null;commit()},
   area:k=>{sel=k;habForm=false;render()},
