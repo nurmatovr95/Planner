@@ -198,22 +198,22 @@ const MON=['января','февраля','марта','апреля','мая',
 const WD=['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
 const range=m=>{const e=addD(m,6);return m.getMonth()===e.getMonth()?`${m.getDate()} — ${e.getDate()} ${MON[e.getMonth()]}`:`${m.getDate()} ${MON[m.getMonth()]} — ${e.getDate()} ${MON[e.getMonth()]}`};
 const DEMO=/demo/.test(location.hash+location.search);
-const LK=DEMO?'planner-demo':'planner-v1';
+const LK=DEMO?'planner-demo2':'planner-v1';
 
 function seed(){
   const t=key(today()),tm=key(addD(today(),1));
   const areas=[['rest','Отдых'],['work','Работа'],['sport','Спорт'],['body','Тело'],['close','Близкие'],['hobby','Хобби'],['new','Новое'],['soul','Душа']].map(([id,name])=>({id,name}));
-  const habits=[['soul','Медитация',3],['sport','Зал / силовые',3],['sport','Аэробные',3],['new','Попробовать новый ИИ-инструмент',2],['hobby','Чтение не менее часа',7],['body','Сон до 23:30',5],['soul','Час без телефона',3],['close','Позвонить родным',3],['work','Отчёт по проекту',5],['rest','Прогулка',4],['rest','Вечер без работы',3]].map(([area,name,target])=>({id:uid(),area,name,target}));
-  const cols=['Самое важное','Работа','Проекты','Личное','Учёба'].map(name=>({id:uid(),name}));
+  const habits=[['soul','Привычка 1',3],['sport','Привычка 2',3],['sport','Привычка 3',3],['new','Привычка 4',2],['hobby','Привычка 5',7],['body','Привычка 6',5],['soul','Привычка 7',3],['close','Привычка 8',3],['work','Привычка 9',5],['rest','Привычка 10',4],['rest','Привычка 11',3]].map(([area,name,target])=>({id:uid(),area,name,target}));
+  const cols=['Фокус 1','Фокус 2','Фокус 3','Фокус 4','Фокус 5'].map(name=>({id:uid(),name}));
   const T=(c,text,date)=>({id:uid(),col:c===null?null:cols[c].id,text,done:false,date:date||null});
   return {v:1,areas,habits,cols,wk:{},done:{},
-    tasks:[T(0,'Пример: составить план на неделю',t),T(0,'Пример: созвон с командой',tm),T(1,'Пример: подготовить отчёт'),T(2,'Пример: набросать структуру сайта'),T(3,'Пример: записаться к врачу'),T(null,'10:00 Пример: встреча',t)],
-    goals:[{id:uid(),text:'Пример: пробежать полумарафон',p:30},{id:uid(),text:'Пример: прочитать 24 книги за год',p:55}],
-    insights:[],wishes:[{id:uid(),text:'Пример: поездка в горы',done:false}]};
+    tasks:[T(0,'Задача 1',t),T(0,'Задача 2',tm),T(1,'Задача 3'),T(2,'Задача 4'),T(3,'Задача 5'),T(null,'Задача 6',t)],
+    goals:[{id:uid(),text:'Цель 1',p:30},{id:uid(),text:'Цель 2',p:55}],
+    insights:[],wishes:[{id:uid(),text:'Желание 1',done:false}]};
 }
 let S;try{S=JSON.parse(localStorage.getItem(LK))}catch{}
 if(!S||!S.v){S=seed();if(DEMO){const wk={},n=[2,1,2,1,4,3,1,2,3,2,1];S.habits.forEach((h,i)=>wk[h.id]=n[i]||1);S.wk[key(monday(today()))]=wk;S.done[key(today())]=[S.habits[1].id,S.habits[4].id];
-  S.tasks[0].done=true;S.tasks[0].doneAt=key(today());S.insights.push({id:uid(),text:'Пример: лучшие идеи приходят на прогулке без телефона',ts:Date.now()});}}
+  S.tasks[0].done=true;S.tasks[0].doneAt=key(today());S.insights.push({id:uid(),text:'Мысль 1',ts:Date.now()});}}
 let lastWrite=0,pending=false,wOff=0,sel=S.areas[2]?.id,ref=null,saving=false,again=false,tmr,undoSnap=null,goalForm=false,habForm=false;
 
 /* ---------- сохранение ---------- */
