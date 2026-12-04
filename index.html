@@ -49,7 +49,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .day .dn{font-size:24px;font-weight:500;margin:2px 0 6px}
 .dl{flex:1;display:grid;gap:3px;align-content:start;max-height:150px;overflow-y:auto}
 .dt{display:flex;gap:4px;font-size:13px;line-height:1.3;text-align:left;align-items:start}
-.dt .tx{flex:1;cursor:pointer}.dt.done .tx{text-decoration:line-through;color:var(--mut)}
+.dt .tx{flex:1;cursor:pointer}.rp{color:var(--acc);font-size:11px;flex:none;margin-top:1px}.wd{display:flex;gap:4px;flex-wrap:wrap;margin:-2px 0 10px}.wd button{min-width:34px;height:30px;border-radius:8px;border:1px solid var(--line);font-size:12px}.wd button.on{background:var(--acc);color:#fff;border-color:var(--acc)}.rep{border-bottom:1px solid var(--line);padding:8px 0}.dt.done .tx{text-decoration:line-through;color:var(--mut)}
 .x{opacity:0;color:var(--mut);font-size:15px;line-height:1;padding:0 3px}
 :is(.dt,.task,.li):hover .x,.x:focus-visible{opacity:1}
 @media(hover:none){.x{opacity:.6}}
@@ -148,7 +148,7 @@ body[data-tab=today] .mini{display:block;padding:4px 10px}
 <main class="app">
   <div class="stackc main">
     <section class="card" data-t="week">
-      <div class="ch"><button class="nav" data-a="wprev" aria-label="Прошлая неделя">‹</button><span class="meta" id="wlabel"></span><button class="nav" data-a="wnext" aria-label="Следующая неделя">›</button><button class="sm" data-a="wtoday" id="wback" hidden>К текущей</button></div>
+      <div class="ch"><button class="nav" data-a="wprev" aria-label="Прошлая неделя">‹</button><span class="meta" id="wlabel"></span><button class="nav" data-a="wnext" aria-label="Следующая неделя">›</button><button class="sm" data-a="wtoday" id="wback" hidden>К текущей</button><span class="sp" style="flex:1"></span><button class="sm" data-a="reps">↻ Повторы</button></div>
       <div class="week" id="week"></div>
     </section>
     <section class="card" data-t="tasks">
@@ -158,7 +158,7 @@ body[data-tab=today] .mini{display:block;padding:4px 10px}
     <section class="card prog" data-t="tasks"><div class="big" id="pct">0%</div><div style="flex:1"><div class="meta" style="display:flex;gap:8px;flex-wrap:wrap"><span style="flex:1">Открытые задачи и сделанные сегодня: каждая полоска — одна задача</span><span id="pdone"></span></div><div class="bars" id="bars"></div></div></section>
   </div>
   <div class="stackc">
-    <section class="card" data-t="balance"><div class="ch"><h2>Баланс</h2><span class="sp"></span><span class="meta" id="blabel"></span><button class="sm" data-a="habedit">✎ Сферы</button></div><svg class="wheel" id="wheel" viewBox="0 0 240 240" role="img" aria-label="Колесо баланса"></svg></section>
+    <section class="card" data-t="balance"><div class="ch"><h2>Баланс</h2><span class="sp"></span><span class="meta" id="blabel"></span></div><svg class="wheel" id="wheel" viewBox="0 0 240 240" role="img" aria-label="Колесо баланса"></svg></section>
     <section class="card ac" id="area" data-t="balance"></section>
     <section class="card today" data-t="balance"><div class="ch"><h2 style="font-size:15px">Для баланса сегодня</h2></div><div id="hab"></div></section>
   </div>
@@ -212,7 +212,7 @@ function seed(){
   return {v:1,areas,habits,cols,wk:{},done:{},
     tasks:[T(0,'Задача 1',t),T(0,'Задача 2',tm),T(1,'Задача 3'),T(2,'Задача 4'),T(3,'Задача 5'),T(null,'Задача 6',t)],
     goals:[{id:uid(),text:'Цель 1',cur:3,target:10,step:1},{id:uid(),text:'Цель 2',cur:55,target:100,step:5}],
-    insights:[],wishes:[{id:uid(),text:'Желание 1',done:false}]};
+    insights:[],wishes:[{id:uid(),text:'Желание 1',done:false}],reps:[{id:uid(),text:'Повтор 1',rule:'days',days:[0,3],md:1,start:t,done:{}}]};
 }
 let S;try{S=JSON.parse(localStorage.getItem(LK))}catch{}
 if(!S||!S.v){S=seed();if(DEMO){const wk={},n=[2,1,2,1,4,3,1,2,3,2,1];S.habits.forEach((h,i)=>wk[h.id]=n[i]||1);S.wk[key(monday(today()))]=wk;S.done[key(today())]=[S.habits[1].id,S.habits[4].id];
@@ -238,6 +238,16 @@ const areaVal=a=>{const hs=S.habits.filter(h=>h.area===a.id);if(!hs.length)retur
 const areaName=id=>S.areas.find(a=>a.id===id)?.name||'—';
 const dayLabel=k=>{const d=parse(k),t=today(),diff=Math.round((d-t)/864e5);return diff===0?'сегодня':diff===1?'завтра':diff===-1?'вчера':`${d.getDate()} ${MON[d.getMonth()].slice(0,3)}`};
 
+/* ---------- повторы ---------- */
+const RULES={daily:'Каждый день',weekdays:'По будням',days:'По дням недели',monthly:'Раз в месяц'};
+const reps=()=>S.reps||(S.reps=[]);
+const occurs=(r,k)=>{if(r.start&&k<r.start)return false;const d=parse(k),w=(d.getDay()+6)%7;
+  if(r.rule==='weekdays')return w<5;if(r.rule==='days')return (r.days||[]).includes(w);
+  if(r.rule==='monthly'){const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return d.getDate()===Math.min(+r.md||1,last)}return true};
+const repsOn=k=>reps().filter(r=>occurs(r,k)).map(r=>({id:r.id+'|'+k,text:r.text,done:!!(r.done||{})[k],rep:1}));
+const ruleLabel=r=>r.rule==='days'?((r.days||[]).length?[...r.days].sort().map(i=>DN[i]).join(', '):'дни не выбраны'):r.rule==='monthly'?`каждое ${+r.md||1} число`:RULES[r.rule]||RULES.daily;
+function repDlg(){dlg(`<h2>Повторяющиеся задачи</h2><p class="meta" style="margin-top:0">Появляются сами в нужные дни на неделе и в «Сегодня», отмечаются за каждый день отдельно.</p>${reps().map(r=>`<div class="rep"><div class="er"><input class="inp" data-ed="rtext" data-id="${r.id}" value="${esc(r.text)}" aria-label="Задача"><button class="rb" data-a="rdel" data-id="${r.id}" aria-label="Удалить">×</button></div><div class="er"><select class="inp" data-ed="rrule" data-id="${r.id}" aria-label="Как часто">${Object.entries(RULES).map(([k,v])=>`<option value="${k}"${(r.rule||'daily')===k?' selected':''}>${v}</option>`).join('')}</select>${r.rule==='monthly'?`<input class="inp" type="number" min="1" max="31" data-ed="rmd" data-id="${r.id}" value="${+r.md||1}" style="max-width:80px" aria-label="Число месяца">`:''}</div>${r.rule==='days'?`<div class="wd">${DN.map((n,i)=>`<button class="${(r.days||[]).includes(i)?'on':''}" data-a="rday" data-id="${r.id}|${i}">${n}</button>`).join('')}</div>`:''}</div>`).join('')||'<div class="empty">Повторов пока нет</div>'}<input class="inp" data-add="rep" placeholder="+ новый повтор, например «Планёрка 10:00», Enter" style="margin-top:12px">`)}
+
 /* ---------- отрисовка ---------- */
 function render(){
   const t=today(),tk=key(t);
@@ -245,9 +255,9 @@ function render(){
   // неделя
   const m=addD(monday(t),wOff*7);
   $('#wlabel').textContent=range(m);$('#wback').hidden=!wOff;
-  $('#week').innerHTML=DN.map((n,i)=>{const d=addD(m,i),k=key(d),ts=S.tasks.filter(x=>x.date===k);const dn=ts.filter(x=>x.done).length;
+  $('#week').innerHTML=DN.map((n,i)=>{const d=addD(m,i),k=key(d),rs=repsOn(k),ts=[...S.tasks.filter(x=>x.date===k),...rs];const dn=ts.filter(x=>x.done).length;
     return `<div class="day${k===tk?' now':''}"><div class="dh"><span>${n}</span><span style="margin-left:auto">${ts.length?dn+'/'+ts.length:''}</span></div><div class="dn">${d.getDate()}</div>
-    <div class="dl">${ts.map(x=>`<div class="dt${x.done?' done':''}"><span class="tx" data-a="tt" data-id="${x.id}" role="button" tabindex="0">${esc(x.text)}</span><button class="x" data-a="td" data-id="${x.id}" aria-label="Удалить">×</button></div>`).join('')}</div>
+    <div class="dl">${ts.map(x=>x.rep?`<div class="dt${x.done?' done':''}"><span class="rp" title="Повторяется">↻</span><span class="tx" data-a="rt" data-id="${x.id}" role="button" tabindex="0">${esc(x.text)}</span><button class="x" data-a="reps" aria-label="Настроить повторы">✎</button></div>`:`<div class="dt${x.done?' done':''}"><span class="tx" data-a="tt" data-id="${x.id}" role="button" tabindex="0">${esc(x.text)}</span><button class="x" data-a="td" data-id="${x.id}" aria-label="Удалить">×</button></div>`).join('')}</div>
     <input class="add" data-add="day" data-k="${k}" placeholder="+ задача" aria-label="Задача на ${d.getDate()} ${MON[d.getMonth()]}"></div>`}).join('');
   // колонки
   const all=S.tasks.filter(x=>x.col);
@@ -259,7 +269,7 @@ function render(){
       ${ai?`<button class="chip ai${x.ai==='working'?' run':x.result?' ok':''}" data-a="res" data-id="${x.id}">${x.ai==='working'?'в работе…':x.result?'готово · открыть':'ждёт Claude'}</button>`:`<button class="chip${x.date?'':' off'}" data-a="tdate" data-id="${x.id}" title="Назначить день: сегодня → завтра → без даты">${x.date?dayLabel(x.date):'день'}</button>`}<button class="x" data-a="td" data-id="${x.id}" aria-label="Удалить">×</button></div>`).join('')||`<div class="empty">${ai?'Напишите поручение: статья, проверка, поиск. Claude выполнит его, пока ваш Mac включён, и пришлёт результат в Telegram.':'Пока пусто'}</div>`}</div>
     <input class="add" data-add="col" data-id="${c.id}" placeholder="${ai?'+ поручение для Claude':'+ новая задача'}" aria-label="Новая задача в «${esc(c.name)}»"></div>`}).join('');
   // прогресс
-  const pool=S.tasks.filter(x=>!x.done||x.doneAt===tk);const pd=pool.filter(x=>x.done).length;
+  const pool=[...S.tasks.filter(x=>!x.done||x.doneAt===tk),...repsOn(tk)];const pd=pool.filter(x=>x.done).length;
   $('#pct').textContent=(pool.length?Math.round(pd/pool.length*100):0)+'%';
   $('#pdone').textContent=`сделано ${pd} из ${pool.length}`;
   $('#bars').innerHTML=pool.length?[...pool].sort((a,b)=>b.done-a.done).map(x=>`<i class="${x.done?'on':''}" title="${esc(x.text)}"></i>`).join(''):'<i></i>';
@@ -292,8 +302,8 @@ function render(){
 function renderMini(tk,pool,pd){
   const t=today();$('#mdate').textContent=`${WD[t.getDay()]}, ${t.getDate()} ${MON[t.getMonth()]}`;
   const pct=(pool.length?Math.round(pd/pool.length*100):0)+'%';$('#mpct').textContent=pct;$('#madd').dataset.k=tk;
-  const first=S.cols[0]?.id,ts=S.tasks.filter(x=>x.date===tk||(x.col===first&&!x.done&&!x.date));const ord=[...ts.filter(x=>!x.done),...ts.filter(x=>x.done)];
-  $('#mtasks').innerHTML=ord.map(x=>`<div class="li${x.done?' done':''}"><button class="ck${x.done?' on':''}" data-a="tt" data-id="${x.id}" aria-label="Отметить"></button><button class="tx" data-a="tt" data-id="${x.id}"><b>${esc(x.text)}</b></button></div>`).join('')||'<div class="empty">На сегодня ничего — добавьте ниже</div>';
+  const first=S.cols[0]?.id,ts=[...S.tasks.filter(x=>x.date===tk||(x.col===first&&!x.done&&!x.date)),...repsOn(tk)];const ord=[...ts.filter(x=>!x.done),...ts.filter(x=>x.done)];
+  $('#mtasks').innerHTML=ord.map(x=>{const a=x.rep?'rt':'tt';return `<div class="li${x.done?' done':''}"><button class="ck${x.done?' on':''}" data-a="${a}" data-id="${x.id}" aria-label="Отметить"></button><button class="tx" data-a="${a}" data-id="${x.id}"><b>${x.rep?'<span class="rp">↻</span> ':''}${esc(x.text)}</b></button></div>`}).join('')||'<div class="empty">На сегодня ничего — добавьте ниже</div>';
   const hs=[...S.habits.filter(h=>!doneToday(h)),...S.habits.filter(h=>doneToday(h))];
   $('#mhab').innerHTML=hs.map(h=>{const d=doneToday(h);return `<div class="li${d?' done':''}"><button class="ck${d?' on':''}" data-a="hday" data-id="${h.id}" aria-label="Сделано сегодня"></button><button class="tx" data-a="hday" data-id="${h.id}"><b>${esc(h.name)}</b><small>${cnt(h)} из ${h.target} за неделю</small></button></div>`}).join('');
   $('#mbars').innerHTML=$('#bars').innerHTML;
@@ -305,7 +315,7 @@ function rerender(){const a=document.activeElement,sig=a&&a.dataset&&a.dataset.a
 function dlg(html){$('#dlg').innerHTML=html+'<div class="row" style="justify-content:flex-end"><button class="sm" data-a="close">Готово</button></div>';$('#ov').classList.add('open');$('#dlg').querySelector('input,textarea,button')?.focus()}
 function colsDlg(){dlg(`<h2>Колонки задач</h2><p class="meta" style="margin-top:0">Первая колонка выделена цветом. При удалении колонки удаляются и её задачи.</p>${S.cols.map((c,i)=>`<div class="er"><input class="inp" data-ed="col" data-id="${c.id}" value="${esc(c.name)}" aria-label="Название колонки"><button class="rb" data-a="colup" data-id="${c.id}" ${i?'':'disabled'} aria-label="Выше">↑</button><button class="rb" data-a="coldel" data-id="${c.id}" aria-label="Удалить">×</button></div>`).join('')}<button class="sm" data-a="coladd">+ Колонка</button>`)}
 function habDlg(){const opts=id=>S.areas.map(a=>`<option value="${a.id}"${a.id===id?' selected':''}>${esc(a.name)}</option>`).join('');
-  dlg(`<h2>Сферы и привычки</h2><div class="meta" style="margin-bottom:6px">Сферы колеса (от 3 до 12). При удалении сферы удаляются и её привычки</div>${S.areas.map((a,i)=>`<div class="er"><input class="inp" style="padding:7px 10px" data-ed="area" data-id="${a.id}" value="${esc(a.name)}" aria-label="Сфера"><button class="rb" data-a="areaup" data-id="${a.id}" ${i?'':'disabled'} aria-label="Раньше по кругу">↑</button><button class="rb" data-a="areadel" data-id="${a.id}" ${S.areas.length>3?'':'disabled'} aria-label="Удалить сферу">×</button></div>`).join('')}<button class="sm" data-a="areaadd" style="margin-bottom:14px" ${S.areas.length<12?'':'disabled'}>+ Сфера</button>
+  dlg(`<h2>Сферы и привычки</h2><div class="meta" style="margin-bottom:6px">Сферы колеса</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-bottom:14px">${S.areas.map(a=>`<input class="inp" style="padding:7px 10px" data-ed="area" data-id="${a.id}" value="${esc(a.name)}" aria-label="Сфера">`).join('')}</div>
   <div class="meta" style="margin-bottom:6px">Привычки: название, сфера, раз в неделю</div>${S.habits.map(h=>`<div class="er"><input class="inp" data-ed="hname" data-id="${h.id}" value="${esc(h.name)}" aria-label="Привычка"><select class="inp" data-ed="harea" data-id="${h.id}" aria-label="Сфера">${opts(h.area)}</select><input class="inp" type="number" min="1" max="14" data-ed="htarget" data-id="${h.id}" value="${h.target}" aria-label="Раз в неделю"><button class="rb" data-a="hdel" data-id="${h.id}" aria-label="Удалить">×</button></div>`).join('')}`)}
 function backupDlg(){dlg(`<h2>Резервная копия</h2><p class="meta" style="margin-top:0">Скопируйте текст и сохраните где угодно. Чтобы восстановить — вставьте сохранённый текст и нажмите «Загрузить».</p><textarea class="inp" id="bk" style="min-height:200px;font-size:12px">${esc(JSON.stringify(S))}</textarea><div class="row"><button class="sm" data-a="bcopy">Скопировать</button><button class="sm" data-a="bload">Загрузить из текста</button><button class="sm" data-a="breset">Начать с чистого листа</button></div>`)}
 
@@ -323,6 +333,10 @@ const acts={
     <div class="meta" style="margin:14px 0 6px">${x.result?'Нужно иначе? Напишите уточнение — Claude переделает:':'Уточнение к поручению (необязательно):'}</div><div class="er"><input class="inp" id="resC" placeholder="Например: короче, в деловом тоне"><button class="sm" data-a="redo" data-id="${x.id}">${x.result?'Переделать':'Добавить'}</button></div>`)},
   rescopy:async()=>{try{await navigator.clipboard.writeText($('#resT').textContent);note('Скопировано')}catch{const r=document.createRange();r.selectNodeContents($('#resT'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);note('Выделено — скопируйте вручную')}},
   redo:id=>{const x=T(id),c=$('#resC').value.trim();if(c)x.text+=' — '+c;if(x.result||c){x.ai=null;x.done=false;x.doneAt=null;if(x.result){x.prev=x.result;x.result=null}}commit();acts.close();note(x.ai===null?'Отправлено Claude ещё раз':'Сохранено')},
+  reps:repDlg,
+  rt:v=>{const[id,k]=v.split('|'),r=reps().find(x=>x.id===id);if(!r)return;r.done=r.done||{};if(r.done[k])delete r.done[k];else r.done[k]=1;commit()},
+  rday:v=>{const[id,i]=v.split('|'),r=reps().find(x=>x.id===id),n=+i;r.days=r.days||[];r.days=r.days.includes(n)?r.days.filter(x=>x!==n):[...r.days,n];commit();repDlg()},
+  rdel:id=>{snap('Повтор удалён');S.reps=reps().filter(r=>r.id!==id);commit();repDlg()},
   td:id=>{snap('Задача удалена');S.tasks=S.tasks.filter(x=>x.id!==id);commit()},
   tdate:id=>{const x=T(id),t=key(today()),tm=key(addD(today(),1));x.date=!x.date?t:x.date===t?tm:null;commit()},
   area:k=>{sel=k;habForm=false;render()},
@@ -334,9 +348,6 @@ const acts={
     commit();note(n?`Добавлено на сегодня: ${n}`:'Всё уже запланировано')},
   habedit:habDlg,cols:colsDlg,backup:backupDlg,
   close:()=>{$('#ov').classList.remove('open')},
-  areaadd:()=>{if(S.areas.length>=12)return;const a={id:uid(),name:'Сфера '+(S.areas.length+1)};S.areas.push(a);sel=a.id;commit();habDlg();const n=document.querySelector(`[data-ed=area][data-id="${a.id}"]`);n&&(n.focus(),n.select())},
-  areaup:id=>{const i=S.areas.findIndex(a=>a.id===id);if(i>0){[S.areas[i-1],S.areas[i]]=[S.areas[i],S.areas[i-1]];commit();habDlg()}},
-  areadel:id=>{if(S.areas.length<=3)return;snap('Сфера удалена');S.areas=S.areas.filter(a=>a.id!==id);S.habits=S.habits.filter(h=>h.area!==id);if(sel===id)sel=S.areas[0].id;commit();habDlg()},
   hdel:id=>{snap('Привычка удалена');S.habits=S.habits.filter(h=>h.id!==id);commit();habDlg()},
   coladd:()=>{S.cols.push({id:uid(),name:'Новая колонка'});commit();colsDlg()},
   colup:id=>{const i=S.cols.findIndex(c=>c.id===id);if(i>0){[S.cols[i-1],S.cols[i]]=[S.cols[i],S.cols[i-1]];commit();colsDlg()}},
@@ -364,6 +375,7 @@ document.addEventListener('keydown',e=>{
   if(ty==='day')S.tasks.push({id:uid(),col:null,text:v,done:false,date:el.dataset.k});
   if(ty==='col')S.tasks.push({id:uid(),col:el.dataset.id,text:v,done:false,date:null});
   if(ty==='goal')S.goals.push({id:uid(),text:v,cur:0,target:Math.max(1,+$('#gfT').value||10),step:1});
+  if(ty==='rep'){reps().push({id:uid(),text:v,rule:'daily',days:[],md:new Date().getDate(),start:key(today()),done:{}});commit();repDlg();document.querySelector('[data-add=rep]').focus();return}
   if(ty==='wish')S.wishes.push({id:uid(),text:v,done:false});
   if(ty==='hab')S.habits.push({id:uid(),area:sel,name:v,target:Math.max(1,Math.min(14,+$('#hfT').value||3))});
   el.value='';rerender();
@@ -374,6 +386,10 @@ document.addEventListener('change',e=>{const el=e.target,ty=el.dataset.ed;if(!ty
   if(ty==='hname'&&v)H(id).name=v;
   if(ty==='harea')H(id).area=v;
   if(ty==='htarget')H(id).target=Math.max(1,Math.min(14,+v||1));
+  const R=reps().find(x=>x.id===id);
+  if(ty==='rtext'&&v&&R)R.text=v;
+  if(ty==='rrule'&&R){R.rule=v;if(v==='days'&&!(R.days||[]).length)R.days=[(new Date().getDay()+6)%7];commit();repDlg();return}
+  if(ty==='rmd'&&R)R.md=Math.max(1,Math.min(31,+v||1));
   if(ty==='gname'&&v)G(id).text=v;
   if(ty==='gcur')gfix(G(id)).cur=Math.max(0,+v||0);
   if(ty==='gtarget')gfix(G(id)).target=Math.max(1,+v||1);
@@ -382,7 +398,7 @@ document.addEventListener('change',e=>{const el=e.target,ty=el.dataset.ed;if(!ty
   commit()});
 
 // чистим отметки старше 3 недель
-{const lim=key(addD(today(),-21));for(const k of Object.keys(S.done))if(k<lim)delete S.done[k];for(const k of Object.keys(S.wk))if(k<lim)delete S.wk[k]}
+{const lim=key(addD(today(),-21));for(const k of Object.keys(S.done))if(k<lim)delete S.done[k];for(const k of Object.keys(S.wk))if(k<lim)delete S.wk[k];const l2=key(addD(today(),-60));for(const r of reps())for(const k of Object.keys(r.done||{}))if(k<l2)delete r.done[k]}
 render();
 // новый день — обновить экран
 let lastDay=key(today());setInterval(()=>{if(key(today())!==lastDay){lastDay=key(today());render()}},60000);
